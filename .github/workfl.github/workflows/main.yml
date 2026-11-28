@@ -1,1 +1,61 @@
 
+name: Build FreshBasket APK
+
+on:
+  workflow_dispatch:
+  push:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Extract app project
+        run: unzip -o FreshBasket_APK_Build_Project.zip -d extracted
+
+      - name: Build APK
+        run: |
+          PROJECT_DIR=$(dirname "$(find extracted -name settings.gradle -print -quit)")
+          if [ -z "$PROJECT_DIR" ]; then
+            echo "Android project not found"
+            exit 1
+          fi
+          cd "$PROJECT_DIR"
+          gradle --no-daemon assembleDebug
+
+      - name: Find APK
+        run: |
+          APK=$(find extracted -path '*/app/build/outputs/apk/debug/app-debug.apk' -print -quit)
+          if [ -z "$APK" ]; then
+            echo "APK not found"
+            exit 1
+          fi
+          mkdir -p "$GITHUB_WORKSPACE/apk-output"
+          cp "$APK" "$GITHUB_WORKSPACE/apk-output/FreshBasket.apk"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: FreshBasket-debug-apk
+          path: apk-output/FreshBasket.apk
+
